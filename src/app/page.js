@@ -138,40 +138,44 @@ export default function Home() {
   }, []);
 
   const guardarCambios = async () => {
-    try {
-      const { error } = await supabase
-        .from('site_config')
-        .update({
-          data: config,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', 1);
+  try {
+    const { error } = await supabase
+      .from('site_config')
+      .update({
+        data: config,
+      })
+      .eq('id', 1);
 
-      if (error) {
-        console.error('Error guardando en Supabase:', error);
-        alert('No se pudo guardar en la nube. Revisa tu conexión.');
-        return;
-      }
-
-      setGuardadoOk(true);
-      setTimeout(() => setGuardadoOk(false), 2000);
-    } catch (e) {
-      console.error('Error guardando cambios:', e);
+    if (error) {
+      console.error('Error guardando en Supabase:', error);
+      alert('No se pudo guardar en la nube: ' + error.message);
+      return;
     }
-  };
 
-  const restaurarFabrica = async () => {
-    if (confirm('¿Seguro que quieres restaurar todos los textos y precios originales?')) {
-      setConfig(CONFIG_INICIAL);
-      await supabase
-        .from('site_config')
-        .update({
-          data: {},
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', 1);
+    setGuardadoOk(true);
+    setTimeout(() => setGuardadoOk(false), 2000);
+  } catch (e) {
+    console.error('Error guardando cambios:', e);
+    alert('Error inesperado al guardar.');
+  }
+};
+
+const restaurarFabrica = async () => {
+  if (confirm('¿Seguro que quieres restaurar todos los textos y precios originales?')) {
+    setConfig(CONFIG_INICIAL);
+    const { error } = await supabase
+      .from('site_config')
+      .update({
+        data: {},
+      })
+      .eq('id', 1);
+
+    if (error) {
+      console.error('Error restaurando en Supabase:', error);
+      alert('No se pudo restaurar en la nube: ' + error.message);
     }
-  };
+  }
+};
   const abrirAccesoAdmin = () => {
     setErrorPin('');
     setPinIngresado('');
