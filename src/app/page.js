@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
 
 // =========================================================
 // CONFIGURACIÓN INICIAL (Todo editable desde el panel Admin)
@@ -113,33 +114,64 @@ export default function Home() {
   const [copiadoIg, setCopiadoIg] = useState(false);
   const [guardadoOk, setGuardadoOk] = useState(false);
 
-  // Cargar cambios guardados
+  // Cargar cambios guardados desde Supabase
   useEffect(() => {
-    try {
-      const guardado = localStorage.getItem('frxndev_config_v1');
-      if (guardado) {
-        setConfig({ ...CONFIG_INICIAL, ...JSON.parse(guardado) });
+    const cargarConfig = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('site_config')
+          .select('data')
+          .eq('id', 1)
+          .single();
+
+        if (!error && data?.data && Object.keys(data.data).length > 0) {
+          setConfig({ ...CONFIG_INICIAL, ...data.data });
+        }
+      } catch (e) {
+        console.error('Error cargando configuración:', e);
+      } finally {
+        setCargado(true);
       }
-    } catch (e) {
-      console.error('Error cargando configuración:', e);
-    } finally {
-      setCargado(true);
-    }
+    };
+
+    cargarConfig();
   }, []);
 
-  const guardarCambios = () => {
-    localStorage.setItem('frxndev_config_v1', JSON.stringify(config));
-    setGuardadoOk(true);
-    setTimeout(() => setGuardadoOk(false), 2000);
-  };
+  const guardarCambios = async () => {
+    try {
+      const { error } = await supabase
+        .from('site_config')
+        .update({
+          data: config,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 1);
 
-  const restaurarFabrica = () => {
-    if (confirm('¿Seguro que quieres restaurar todos los textos y precios originales?')) {
-      setConfig(CONFIG_INICIAL);
-      localStorage.removeItem('frxndev_config_v1');
+      if (error) {
+        console.error('Error guardando en Supabase:', error);
+        alert('No se pudo guardar en la nube. Revisa tu conexión.');
+        return;
+      }
+
+      setGuardadoOk(true);
+      setTimeout(() => setGuardadoOk(false), 2000);
+    } catch (e) {
+      console.error('Error guardando cambios:', e);
     }
   };
 
+  const restaurarFabrica = async () => {
+    if (confirm('¿Seguro que quieres restaurar todos los textos y precios originales?')) {
+      setConfig(CONFIG_INICIAL);
+      await supabase
+        .from('site_config')
+        .update({
+          data: {},
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 1);
+    }
+  };
   const abrirAccesoAdmin = () => {
     setErrorPin('');
     setPinIngresado('');
